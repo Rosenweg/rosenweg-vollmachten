@@ -24,7 +24,7 @@ class VollmachtDaten extends ChangeNotifier {
   Object? fehler;
   bool laedt = false;
 
-  /// Geteiltes Telefon: nur ansehen (Dateien und frische Anmeldung gibt es dort nicht).
+  /// Geteiltes Telefon: ansehen und mit Karte/QR signieren (Dateien gibt es dort nicht).
   bool get geteilt => sitzung.geteiltesTelefon;
 
   /// Meine erteilten Vollmachten (ich bin Vollmachtgeber).

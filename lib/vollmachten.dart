@@ -709,9 +709,17 @@ class VollmachtApi {
 
   Future<void> widerrufen(int id, String? grund) => api.post('/api/vollmachten/$id/revoke', {'grund': grund ?? ''});
 
-  /// Digital signieren – der Server verlangt eine frische Anmeldung (403 `reauth`),
-  /// die App holt sie ueber [mitBestaetigung].
-  Future<Map<String, dynamic>> signieren(int id) async => _obj(await api.post('/api/vollmachten/$id/sign-digital'));
+  /// Digital signieren – mit dem Rosenweg-Konto verlangt der Server eine frische
+  /// Anmeldung (403 `reauth`, die App holt sie ueber [mitBestaetigung]); mit der
+  /// Karte bzw. am geteilten Telefon den Nachweis aus [signaturBestaetigen]
+  /// ([bestaetigung], 403 `karte_bestaetigung` ohne).
+  Future<Map<String, dynamic>> signieren(int id, {String? bestaetigung}) async =>
+      _obj(await api.post('/api/vollmachten/$id/sign-digital', bestaetigung == null ? null : {'bestaetigung': bestaetigung}));
+
+  /// Karte erneut vorgelegt ({methode: karte, uid}) bzw. Anmelde-QR aus dem Konto
+  /// gescannt ({methode: qr, code}) -> {bestaetigung, gueltig_s, ablauf, text}.
+  Future<Map<String, dynamic>> signaturBestaetigen(int id, Map<String, dynamic> nachweis) async =>
+      _obj(await api.post('/api/vollmachten/$id/sign-bestaetigung', nachweis));
 
   Future<void> papierAktivieren(int id) => api.post('/api/vollmachten/$id/activate-paper');
 
