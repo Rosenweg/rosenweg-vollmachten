@@ -48,25 +48,61 @@ void main() {
     if (ziel != null) await schriften();
   });
 
-  Future<void> zeigen(WidgetTester t, Size groesse, {Phase? phase}) async {
+  Future<void> zeigen(WidgetTester t, Size groesse, {Phase? phase, Attrappe? attrappe}) async {
     t.view.physicalSize = groesse * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final s = RosenwegSitzung(appAngaben, transport: Attrappe());
+    await t.pumpWidget(const SizedBox()); // frischer Baum (keine offene Seite vom letzten Foto)
+    final a = attrappe ?? Attrappe();
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    s.farbe; // Gruppenfarbe vor der Anmeldung anlegen (wie rosenwegStarten), dann folgt sie der Person
     await s.starten();
     if (phase != null) s.phase = phase;
-    await t.pumpWidget(RepaintBoundary(child: RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s))));
+    await t.pumpWidget(RepaintBoundary(child: RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, pdf: a.pdf, upload: a.hochladen))));
     await t.runAsync(() => precacheImage(appAngaben.logo!, t.element(find.byType(MaterialApp))));
-    await t.runAsync(() => precacheImage(const AssetImage('assets/logo/rosenweg-vollmachten-klein.png'), t.element(find.byType(MaterialApp))));
+    for (final l in ['rosenweg-vollmachten-klein', 'rosenweg-vollmachten-verwaltung-klein', 'rosenweg-vollmachten-technik-klein', 'rosenweg-vollmachten-verwaltung-512']) {
+      await t.runAsync(() => precacheImage(AssetImage('assets/logo/$l.png'), t.element(find.byType(MaterialApp))));
+    }
     await t.pumpAndSettle();
   }
 
   testWidgets('Fotos', (t) async {
-    await zeigen(t, const Size(412, 860));
-    await foto(t, 'rosenweg-vollmachten-handy.png');
-    await zeigen(t, const Size(1200, 800));
+    if (ziel == null) return;
+    const handy = Size(412, 860);
+    // Eigentuemerin (rot): erteilte Vollmachten, eine Vollmacht, Neue Vollmacht, mich betreffend
+    await zeigen(t, handy);
+    await foto(t, 'rosenweg-vollmachten-erteilt.png');
+    await t.tap(find.textContaining('Muster Immobilien AG'));
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-vollmacht.png');
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Lea Probst').first);
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-signieren.png');
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Neue Vollmacht'));
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-formular.png');
+    await zeigen(t, handy);
+    await t.tap(find.text('Mich betreffend'));
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-betreffend.png');
+    // Ausschuss (blau): STWEG, wer vertritt wen
+    await zeigen(t, handy, attrappe: Attrappe(person: Nutzer.ausschuss));
+    await t.tap(find.text('STWEG'));
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-stweg.png');
+    await t.tap(find.text('Wer vertritt wen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ordentliche Eigentümerversammlung 2026'));
+    await t.pumpAndSettle();
+    await foto(t, 'rosenweg-vollmachten-vertretungen.png');
+    // Station und Technik (gruen)
+    await zeigen(t, const Size(1200, 800), attrappe: Attrappe(person: Nutzer.technik));
     await foto(t, 'rosenweg-vollmachten-station.png');
-    await zeigen(t, const Size(412, 860), phase: Phase.abgemeldet);
+    await zeigen(t, handy, phase: Phase.abgemeldet);
     await foto(t, 'rosenweg-vollmachten-anmelden.png');
-  }, skip: ziel == null);
+  });
 }

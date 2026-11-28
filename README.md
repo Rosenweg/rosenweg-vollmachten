@@ -3,6 +3,8 @@
 <p align="center">Vollmachten für die Versammlung: erteilen, digital signieren oder als Foto-PDF hochladen, ansehen und drucken; Verwaltung und Ausschuss sehen, wer wen vertritt.</p>
 <p align="center"><a href="docs/anleitung.md">Anleitung</a> · <a href="https://www.rosenweg4303.ch/apps">Herunterladen</a></p>
 
+Rechte, Versammlung/Weisung, Neuigkeiten und PDF kommen von der Haupt-API (`/api/vollmachten`, Website `api/lib/vollmacht-app.js`); die App baut keine Regeln nach.
+
 Angelegt mit `werkzeug/neue-app.sh` aus der App-Vorlage von
 [rosenweg-basis](https://github.com/Rosenweg/rosenweg-basis). Anmeldung, API,
 Gerüst, Updater und Logo kommen aus der Basis; hier steht nur, was diese App

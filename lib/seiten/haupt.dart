@@ -1,59 +1,175 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
-import 'eintraege.dart';
+import '../abfrage.dart';
+import '../daten.dart';
+import '../vollmachten.dart';
+import 'alle.dart';
+import 'betreffend.dart';
+import 'erteilt.dart';
+import 'formular.dart';
+import 'vollmacht.dart';
+import 'vorlagen.dart';
 
-/// Die App nach der Anmeldung. Das Geruest aus rosenweg_basis legt die
-/// Bereiche ([GeruestZiel]) auf dem Handy unten und am Desktop (ab 840 px,
-/// Stationen, Laptops) links als Leiste ab; der Inhalt bleibt am Desktop
-/// mittig begrenzt.
+/// Die App nach der Anmeldung. Bereiche – auf dem Handy unten, am Computer
+/// links:
 ///
-/// Hier die eigenen Bereiche eintragen. Die Vorlage zeigt drei: eine
-/// Uebersicht, "Einträge" (Bausteine Liste, Formular, Rechte – siehe
-/// eintraege.dart) und "Mein Konto" (GET /api/auth/me, als Beispiel fuer
-/// einen API-Aufruf mit Laden, Fehler und Nochmals).
-class Haupt extends StatelessWidget {
-  const Haupt({super.key, required this.sitzung});
+///  * Erteilt: meine Vollmachten (ich bin Vollmachtgeber), „Neue Vollmacht“
+///  * Mich betreffend: ich bin bevollmaechtigt (auch als Person oder
+///    Verwaltungsfirma); Mieter sehen nur diesen Bereich
+///  * STWEG (Verwaltung und Ausschuss mit Recht „Vollmachten“, Technik,
+///    Praesident): alle Vollmachten ihrer STWEG(s) und „Wer vertritt wen“
+///    je Versammlung
+///  * Vorlagen (wer sie pflegen darf): Textvorlagen je STWEG
+///
+/// Was jemand sieht und darf, meldet der Server (GET /api/vollmachten); die
+/// Farbe der App folgt der Person (rot, blau, gruen – Basis).
+///
+/// Ohne Push: beim Oeffnen, bei der Rueckkehr und alle 15 Minuten laedt die
+/// App neu; Android/iOS fragen zusaetzlich im Hintergrund (nie auf geteilten
+/// Telefonen).
+class Haupt extends StatefulWidget {
+  const Haupt({super.key, required this.sitzung, this.hintergrund, this.pdf, this.upload});
   final RosenwegSitzung sitzung;
+
+  /// Abfrage im Hintergrund beim System anmelden (main.dart); null = nicht.
+  final Future<void> Function()? hintergrund;
+
+  /// PDF laden (Attrappe, Tests); null = ueber die API.
+  final PdfLaden? pdf;
+
+  /// Hochladen (Attrappe, Tests); null = ueber den Datei-Transfer der Basis.
+  final Upload? upload;
+
+  @override
+  State<Haupt> createState() => _HauptState();
+}
+
+class _HauptState extends State<Haupt> {
+  late final daten = VollmachtDaten(widget.sitzung, pdf: widget.pdf, upload: widget.upload);
+  StreamSubscription<String>? _abo;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());
+  }
+
+  Future<void> _benachrichtigungen() async {
+    try {
+      await Benachrichtigung.einrichten(widget.sitzung.app);
+      _abo = Benachrichtigung.angetippt.listen(_ziel);
+      final z = await Benachrichtigung.startZiel();
+      if (z != null) await _ziel(z);
+      if (widget.sitzung.geteiltesTelefon) return;
+      await widget.hintergrund?.call();
+      await Benachrichtigung.erlaubnisFragen();
+    } catch (e) {
+      Protokoll.schreiben('Benachrichtigungen', e);
+    }
+  }
+
+  /// Ziel einer Benachrichtigung: `vollmacht/<id>` oder `versammlung/<id>`.
+  Future<void> _ziel(String ziel) async {
+    if (!mounted) return;
+    if (ziel.startsWith(zielVollmacht)) {
+      final id = int.tryParse(ziel.substring(zielVollmacht.length));
+      if (id == null) return;
+      final v = await daten.einzelne(id);
+      if (v == null || !mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VollmachtSeite(daten: daten, id: id)));
+    } else if (ziel.startsWith(zielVersammlung)) {
+      final id = int.tryParse(ziel.substring(zielVersammlung.length));
+      if (id == null) return;
+      if (daten.vollmachten == null) await daten.laden();
+      if (!mounted) return;
+      if (daten.kopf.erteilen) {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FormularSeite(daten: daten, versammlungId: id)));
+      }
+    }
+  }
+
+  Future<void> _nachfragen() async {
+    await daten.laden();
+    // Am Computer fragt kein System im Hintergrund: solange die App laeuft
+    if (!HintergrundAbfrage.vomSystem && !widget.sitzung.geteiltesTelefon) {
+      await HintergrundAbfrage.einmal(widget.sitzung.app, vollmachtenAbfrage, sitzung: widget.sitzung);
+    }
+  }
+
+  @override
+  void dispose() {
+    _abo?.cancel();
+    daten.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final app = sitzung.app;
-    return RosenwegGeruest(
-      titel: Text(app.name),
-      logo: Padding(
-        padding: const EdgeInsets.all(10),
-        // Logo in der Gruppenfarbe der Person, wechselt live (docs/gruppenfarbe.md)
-        child: FarbLogo(sitzung: sitzung, klein: true),
+    final s = widget.sitzung;
+    return BeimOeffnen(
+      pruefen: _nachfragen,
+      alle: const Duration(minutes: 15),
+      child: ListenableBuilder(
+        listenable: daten,
+        builder: (context, _) {
+          final k = daten.kopf;
+          final offen = daten.zuUnterschreiben;
+          // „Erteilt“ gibt es, wenn ich erteilen darf oder schon erteilt habe
+          final erteilt = k.erteilen || daten.erteilt.isNotEmpty || daten.vollmachten == null;
+          return RosenwegGeruest(
+            titel: Text(s.app.name),
+            logo: Padding(
+              padding: const EdgeInsets.all(10),
+              // rot alle, blau Ausschuss/Verwaltung mit Recht, gruen Technik/Praesident
+              child: FarbLogo(sitzung: s, klein: true),
+            ),
+            aktionen: [
+              IconButton(tooltip: 'Neu laden', icon: const Icon(Icons.refresh), onPressed: daten.laden),
+              _Menue(sitzung: s),
+            ],
+            ziele: [
+              if (erteilt)
+                GeruestZiel(
+                  titel: offen > 0 ? 'Erteilt ($offen)' : 'Erteilt',
+                  symbol: Icons.edit_document,
+                  gewaehltSymbol: Icons.edit_document,
+                  seite: (_) => ErteiltSeite(daten: daten),
+                ),
+              GeruestZiel(
+                titel: 'Mich betreffend',
+                symbol: Icons.assignment_ind_outlined,
+                gewaehltSymbol: Icons.assignment_ind,
+                seite: (_) => BetreffendSeite(daten: daten),
+              ),
+              if (k.sichtAufAndere)
+                GeruestZiel(
+                  titel: k.alle ? 'Alle' : 'STWEG',
+                  symbol: Icons.groups_outlined,
+                  gewaehltSymbol: Icons.groups,
+                  seite: (_) => AlleSeite(daten: daten),
+                ),
+              if (k.vorlagen)
+                GeruestZiel(
+                  titel: 'Vorlagen',
+                  symbol: Icons.article_outlined,
+                  gewaehltSymbol: Icons.article,
+                  seite: (_) => VorlagenSeite(daten: daten),
+                ),
+            ],
+          );
+        },
       ),
-      aktionen: [_Menue(sitzung: sitzung)],
-      ziele: [
-        GeruestZiel(
-          titel: 'Übersicht',
-          symbol: Icons.home_outlined,
-          gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(sitzung: sitzung),
-        ),
-        GeruestZiel(
-          titel: 'Einträge',
-          symbol: Icons.list_alt_outlined,
-          gewaehltSymbol: Icons.list_alt,
-          seite: (_) => EintraegeSeite(sitzung: sitzung),
-        ),
-        GeruestZiel(
-          titel: 'Mein Konto',
-          symbol: Icons.person_outline,
-          gewaehltSymbol: Icons.person,
-          seite: (_) => KontoSeite(api: sitzung.api),
-        ),
-      ],
     );
   }
 }
 
-/// Menue oben rechts: Anmeldung (echter Stand aus der Basis), Ueber, Abmelden.
-/// Auf geteilten Telefonen meldet Rosenweg Geraet ab, dann gibt es den Punkt nicht.
+/// Menue oben rechts: Anmeldung, Ueber, Abmelden (nicht auf geteilten
+/// Telefonen – dort meldet Rosenweg Geraet ab). Abmelden meldet auch die
+/// Abfrage im Hintergrund ab.
 class _Menue extends StatelessWidget {
   const _Menue({required this.sitzung});
   final RosenwegSitzung sitzung;
@@ -68,7 +184,9 @@ class _Menue extends StatelessWidget {
             case 'ueber':
               await zeigeUeber(context, sitzung.app);
             case 'abmelden':
-              if (await frage(context, 'Abmelden?', 'Danach musst du dich neu anmelden.', ja: 'Abmelden')) {
+              if (await frage(context, 'Abmelden?', 'Danach musst du dich neu anmelden. Benachrichtigungen kommen erst wieder nach der Anmeldung.',
+                  ja: 'Abmelden')) {
+                await HintergrundAbfrage.abmelden(sitzung.app);
                 await sitzung.abmelden();
               }
           }
@@ -79,84 +197,4 @@ class _Menue extends StatelessWidget {
           if (!sitzung.geteiltesTelefon) const PopupMenuItem(value: 'abmelden', child: Text('Abmelden')),
         ],
       );
-}
-
-class UebersichtSeite extends StatelessWidget {
-  const UebersichtSeite({super.key, required this.sitzung});
-  final RosenwegSitzung sitzung;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Willkommen${sitzung.name != null ? ', ${sitzung.name}' : ''}',
-              style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(sitzung.app.beschreibung),
-          const SizedBox(height: 16),
-          const Hinweis('Hier kommt der Inhalt der App hin. Seiten in lib/seiten/, '
-              'API-Aufrufe über sitzung.api, Vorführdaten in lib/attrappe.dart.'),
-        ],
-      );
-}
-
-/// Beispiel fuer einen API-Aufruf: laden, Fehler mit "Nochmals", Inhalt.
-class KontoSeite extends StatefulWidget {
-  const KontoSeite({super.key, required this.api});
-  final RosenwegApi api;
-
-  @override
-  State<KontoSeite> createState() => _KontoSeiteState();
-}
-
-class _KontoSeiteState extends State<KontoSeite> {
-  Map<String, dynamic>? _ich;
-  Object? _fehler;
-
-  @override
-  void initState() {
-    super.initState();
-    _laden();
-  }
-
-  Future<void> _laden() async {
-    setState(() {
-      _fehler = null;
-      _ich = null;
-    });
-    try {
-      final j = await widget.api.objekt('/api/auth/me');
-      final u = j['user'];
-      if (mounted) setState(() => _ich = u is Map<String, dynamic> ? u : j);
-    } catch (e) {
-      if (mounted) setState(() => _fehler = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_fehler != null) return FehlerAnzeige(text: '$_fehler', nochmals: _laden);
-    final ich = _ich;
-    if (ich == null) return const LadeAnzeige();
-    final gruppen = (ich['groups'] as List?)?.join(', ') ?? '';
-    return RefreshIndicator(
-      onRefresh: _laden,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Abschnitt(
-            titel: 'Angemeldet als',
-            symbol: Icons.badge_outlined,
-            kind: Column(
-              children: [
-                ListTile(title: const Text('Name'), subtitle: Text('${ich['name'] ?? '–'}')),
-                ListTile(title: const Text('E-Mail'), subtitle: Text('${ich['email'] ?? '–'}')),
-                if (gruppen.isNotEmpty) ListTile(title: const Text('Gruppen'), subtitle: Text(gruppen)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
