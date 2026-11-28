@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'package:flutter/material.dart';
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
+import '../daten.dart';
+import 'formular.dart';
+import 'liste.dart';
+
+/// Meine erteilten Vollmachten. „Neue Vollmacht“ nur, wo der Server es erlaubt
+/// (Eigentuemer und Wohnungs-Verwalter, Verwaltung mit Recht, Technik,
+/// Praesident – Mieter nicht).
+class ErteiltSeite extends StatelessWidget {
+  const ErteiltSeite({super.key, required this.daten});
+  final VollmachtDaten daten;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: daten,
+        builder: (context, _) {
+          if (daten.vollmachten == null) {
+            if (daten.fehler != null) return FehlerAnzeige(text: fehlerText(daten.fehler!), nochmals: daten.laden);
+            return const LadeAnzeige(text: 'Vollmachten werden geladen …');
+          }
+          final offen = daten.zuUnterschreiben;
+          return Scaffold(
+            backgroundColor: Colors.transparent,
+            floatingActionButton: daten.kopf.erteilen
+                ? FloatingActionButton.extended(
+                    onPressed: () async {
+                      final neu = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FormularSeite(daten: daten)));
+                      if (neu == true) await daten.laden();
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Neue Vollmacht'),
+                  )
+                : null,
+            body: VollmachtenListe(
+              daten: daten,
+              vollmachten: daten.erteilt,
+              mitVollgeber: false,
+              leer: daten.kopf.erteilen
+                  ? 'Du hast noch keine Vollmacht erteilt. Mit „Neue Vollmacht“ legst du eine an – zum Beispiel für die nächste Versammlung.'
+                  : 'Du hast keine Vollmacht erteilt.',
+              kopf: [
+                if (daten.geteilt)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Hinweis('Am geteilten Telefon kannst du Vollmachten nur ansehen. Zum Unterschreiben melde dich an deinem eigenen Gerät mit dem Rosenweg-Konto an.'),
+                  ),
+                if (offen > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Hinweis(
+                      offen == 1 ? 'Eine Vollmacht wartet auf deine Unterschrift.' : '$offen Vollmachten warten auf deine Unterschrift.',
+                      art: HinweisArt.warnung,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+}

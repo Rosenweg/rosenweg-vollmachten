@@ -4,88 +4,291 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
+import 'package:rosenweg_vollmachten/abfrage.dart';
 import 'package:rosenweg_vollmachten/app.dart';
 import 'package:rosenweg_vollmachten/attrappe.dart';
 import 'package:rosenweg_vollmachten/seiten/haupt.dart';
 
+Future<void> sichtbar(WidgetTester t, Finder f) async {
+  await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
+  setUp(() => Benachrichtigung.attrappe = []);
 
-  Future<Attrappe> zeigen(WidgetTester t, Size groesse) async {
+  Future<(Attrappe, RosenwegSitzung)> zeigen(WidgetTester t, {Size groesse = const Size(412, 860), Attrappe? attrappe}) async {
     t.view.physicalSize = groesse;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final a = Attrappe();
+    final a = attrappe ?? Attrappe();
     final s = RosenwegSitzung(appAngaben, transport: a);
+    s.geteiltesTelefon = a.geteiltesTelefon;
     await s.starten();
-    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s)));
+    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, pdf: a.pdf, upload: a.hochladen)));
     await t.pumpAndSettle();
-    return a;
+    return (a, s);
   }
 
-  testWidgets('Handy: Navigation unten, Konto laedt /api/auth/me', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
+  testWidgets('Eigentümerin: erteilte Vollmachten in Abschnitten, nur ihre', (t) async {
+    final (a, _) = await zeigen(t);
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.textContaining('Willkommen'), findsOneWidget);
-    await t.tap(find.text('Mein Konto'));
-    await t.pumpAndSettle();
-    expect(find.text('erika.muster@example.org'), findsOneWidget);
-    expect(a.anfragen.any((r) => r.pfad == '/api/auth/me'), isTrue);
+    expect(find.text('Erteilt (1)'), findsOneWidget, reason: 'eine Unterschrift fehlt');
+    expect(find.text('Mich betreffend'), findsOneWidget);
+    expect(find.text('STWEG'), findsNothing);
+    expect(find.text('Vorlagen'), findsNothing);
+    expect(find.text('Eine Vollmacht wartet auf deine Unterschrift.'), findsOneWidget);
+    expect(find.text('Entwürfe'), findsOneWidget);
+    await sichtbar(t, find.text('Hans Beispiel'));
+    expect(find.text('Aktiv'), findsOneWidget);
+    // fremde Vollmacht (Peter Probe) und die, die mich betrifft, stehen hier nicht
+    expect(find.textContaining('Peter Probe'), findsNothing);
+    expect(find.text('Neue Vollmacht'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.pfad == '/api/vollmachten'), isTrue);
   });
 
-  testWidgets('Einträge: Liste mit Suche, Neu nur mit Schreibrecht, Fehler der API am Feld', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
-    await t.tap(find.text('Einträge'));
-    await t.pumpAndSettle();
-    expect(find.text('Velokeller aufräumen'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'Lampe');
-    await t.pumpAndSettle();
-    expect(find.text('Velokeller aufräumen'), findsNothing);
-    expect(find.text('Lampe im Treppenhaus ersetzen'), findsOneWidget);
+  testWidgets('Mieter: nur „Mich betreffend“, kein „Neue Vollmacht“', (t) async {
+    await zeigen(t, attrappe: Attrappe(person: Nutzer.mieter));
+    expect(find.byType(NavigationBar), findsNothing, reason: 'nur ein Bereich');
+    expect(find.text('Neue Vollmacht'), findsNothing);
+    expect(find.textContaining('Erteilt'), findsNothing);
+    expect(find.textContaining('Peter Probe'), findsNothing);
+    expect(find.textContaining('Erika Muster'), findsOneWidget, reason: 'nur die Vollmacht, die mich betrifft (Entwurf an Lea)');
+  });
 
-    await t.tap(find.text('Neu'));
+  testWidgets('Mich betreffend: ich bin bevollmächtigt', (t) async {
+    await zeigen(t);
+    await t.tap(find.text('Mich betreffend'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Speichern'));
+    expect(find.textContaining('Peter Probe → Erika Muster'), findsOneWidget);
+    expect(find.textContaining('Hans Beispiel'), findsNothing);
+  });
+
+  testWidgets('Signieren: mit Bestätigung, danach aktiv', (t) async {
+    final (a, _) = await zeigen(t);
+    await t.tap(find.textContaining('Lea Probst'));
+    await t.pumpAndSettle();
+    await sichtbar(t, find.text('Digital signieren'));
+    expect(find.text('Digital signieren'), findsOneWidget);
+    await t.tap(find.text('Digital signieren'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ZertES Art. 2'), findsOneWidget);
+    expect(find.textContaining('Rosenweg-Konto'), findsOneWidget);
+    await t.tap(find.text('Signieren'));
+    await t.pumpAndSettle();
+    expect(a.anfragen.where((r) => r.methode == 'POST' && r.pfad == '/api/vollmachten/3/sign-digital'), hasLength(1));
+    expect(find.textContaining('Unterschrieben. Die Vollmacht ist jetzt aktiv.'), findsOneWidget);
+    expect(find.text('Digital signieren'), findsNothing);
+    expect(find.textContaining('frisch angemeldet in der App', skipOffstage: false), findsWidgets, reason: 'Art der Bestätigung steht bei der Unterschrift');
+  });
+
+  testWidgets('Detail: Versammlung und Weisung, Unterschriften je Geber', (t) async {
+    await zeigen(t);
+    await t.tap(find.textContaining('Muster Immobilien AG'));
+    await t.pumpAndSettle();
+    expect(find.text('Vollmachtgeber (2)'), findsOneWidget);
+    expect(find.textContaining('Du hast unterschrieben. Es fehlt noch 1 Unterschrift'), findsOneWidget);
+    await sichtbar(t, find.text('Weisung'));
+    expect(find.text('Ordentliche Eigentümerversammlung 2026'), findsOneWidget);
+    expect(find.textContaining('Traktandum 4'), findsOneWidget);
+    // bearbeiten geht, solange niemand unterschrieben hat – hier hat Erika schon unterschrieben
+    expect(find.text('Bearbeiten'), findsNothing);
+    expect(find.text('Digital signieren'), findsNothing);
+  });
+
+  testWidgets('Neue Vollmacht: Wohnung, Versammlung, Weisung, Entwurf anlegen', (t) async {
+    final (a, _) = await zeigen(t);
+    await t.tap(find.text('Neue Vollmacht'));
+    await t.pumpAndSettle();
+    expect(find.text('Neue Vollmacht'), findsWidgets);
+    // die einzige Wohnung ist vorgewählt, ich selbst bin erster Vollmachtgeber
+    expect(find.text('Erika Muster'), findsOneWidget);
+    await t.tap(find.text('Wen bevollmächtigst du?'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Externe Person (von Hand)').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'Name *'), 'Beat Beispiel');
+    await sichtbar(t, find.text('Für diese Versammlung'));
+    await t.tap(find.text('Für diese Versammlung'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Ordentliche Eigentümerversammlung 2026').last);
+    await t.pumpAndSettle();
+    await sichtbar(t, find.text('Weisung (freiwillig)'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Weisung (freiwillig)'), 'Überall Ja');
+    await t.pump();
+    await sichtbar(t, find.text('Entwurf speichern'));
+    await t.tap(find.text('Entwurf speichern'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.where((r) => r.methode == 'POST' && r.pfad == '/api/vollmachten').single.koerper as Map;
+    expect(post['wohnung_id'], 301);
+    expect(post['bevollmaechtigter_name'], 'Beat Beispiel');
+    expect(post['bevollmaechtigter_typ'], 'extern');
+    expect(post['termin_id'], 11);
+    expect(post['weisung'], 'Überall Ja');
+    expect((post['vollmachtgeber'] as List).single['email'], Attrappe.ichEmail);
+    // gleich die neue Vollmacht, dort wird unterschrieben
+    await sichtbar(t, find.text('Digital signieren'));
+    expect(find.text('Digital signieren'), findsOneWidget);
+    expect(find.textContaining('Entwurf gespeichert'), findsOneWidget);
+  });
+
+  testWidgets('Neue Vollmacht ohne Name: der Server meldet den Fehler am Feld', (t) async {
+    await zeigen(t);
+    await t.tap(find.text('Neue Vollmacht'));
+    await t.pumpAndSettle();
+    await sichtbar(t, find.text('Entwurf speichern'));
+    await t.tap(find.text('Entwurf speichern'));
     await t.pumpAndSettle();
     expect(find.text('Bitte die markierten Felder prüfen.'), findsWidgets);
-    await t.enterText(find.byType(TextFormField), 'Velokeller aufräumen');
-    await t.tap(find.text('Speichern'));
+  });
+
+  testWidgets('Ausschuss: Reiter STWEG und Vorlagen, „Wer vertritt wen“ mit Wertquote', (t) async {
+    await zeigen(t, attrappe: Attrappe(person: Nutzer.ausschuss));
+    expect(find.text('STWEG'), findsOneWidget);
+    expect(find.text('Vorlagen'), findsOneWidget);
+    await t.tap(find.text('STWEG'));
     await t.pumpAndSettle();
-    expect(find.text('Diesen Eintrag gibt es schon.'), findsOneWidget);
-    await t.enterText(find.byType(TextFormField), 'Neue Glühbirne');
-    await t.pump();
-    await t.tap(find.text('Speichern'));
+    await sichtbar(t, find.textContaining('Peter Probe → Muster Immobilien AG'));
+    expect(find.textContaining('Peter Probe'), findsWidgets, reason: 'Vollmachten der STWEG');
+    await t.tap(find.text('Wer vertritt wen'));
     await t.pumpAndSettle();
-    expect(find.text('Neuer Eintrag'), findsNothing);
-    expect(a.anfragen.where((r) => r.methode == 'POST').length, 2);
-    // neu geladen; die Suche "Lampe" gilt noch
-    await t.enterText(find.byType(TextField).first, 'Glüh');
+    expect(find.text('Ordentliche Eigentümerversammlung 2026'), findsOneWidget);
+    await t.tap(find.text('Ordentliche Eigentümerversammlung 2026'));
     await t.pumpAndSettle();
-    expect(find.text('Neue Glühbirne'), findsOneWidget);
+    expect(find.textContaining('Muster Immobilien AG vertritt Peter Probe'), findsOneWidget);
+    expect(find.text('9.5 %'), findsOneWidget);
+    expect(find.text('11.0 %'), findsOneWidget);
+    expect(find.textContaining('zusammen: 20.5 %'), findsOneWidget);
+    expect(find.textContaining('Noch nicht gültig (1)'), findsOneWidget);
+    // ohne Weisung, ohne Stimmenzählung
+    expect(find.textContaining('Traktandum'), findsNothing);
+  });
+
+  testWidgets('Vorlagen: Ausschuss ändert nur die der eigenen STWEG', (t) async {
+    await zeigen(t, attrappe: Attrappe(person: Nutzer.ausschuss));
+    await t.tap(find.text('Vorlagen'));
+    await t.pumpAndSettle();
+    expect(find.text('Vertretung an der Versammlung'), findsOneWidget);
+    expect(find.text('Nur Auskunft (STWEG 3)'), findsOneWidget);
+    expect(find.byTooltip('Bearbeiten'), findsOneWidget, reason: 'die globale Vorlage nicht');
+  });
+
+  testWidgets('Verwaltung: Papier aktivieren und KI-Prüfung nur auf Knopfdruck mit Hinweis', (t) async {
+    final (a, _) = await zeigen(t, attrappe: Attrappe(person: Nutzer.verwaltung));
+    expect(find.text('Neue Vollmacht'), findsOneWidget);
+    await t.tap(find.text('STWEG'));
+    await t.pumpAndSettle();
+    await sichtbar(t, find.textContaining('Peter Probe → Muster Immobilien AG'));
+    await t.tap(find.textContaining('Peter Probe → Muster Immobilien AG'));
+    await t.pumpAndSettle();
+    await sichtbar(t, find.text('Von der KI prüfen'));
+    // nichts geht automatisch an den externen Dienst
+    expect(a.anfragen.where((r) => r.pfad.endsWith('verify-ai')), isEmpty);
+    await t.tap(find.text('Von der KI prüfen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('externen Dienst geschickt (OpenRouter'), findsOneWidget);
+    await t.tap(find.text('Abbrechen').last);
+    await t.pumpAndSettle();
+    expect(a.anfragen.where((r) => r.pfad.endsWith('verify-ai')), isEmpty, reason: 'abgebrochen = nichts gesendet');
+    await t.tap(find.text('Von der KI prüfen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('An den externen Dienst senden'));
+    await t.pumpAndSettle();
+    expect((a.anfragen.where((r) => r.pfad.endsWith('verify-ai')).single.koerper as Map)['bestaetigt_extern'], true);
+    expect(find.text('Sieht in Ordnung aus'), findsOneWidget);
+  });
+
+  testWidgets('Verwaltungsfirma sieht „Mich betreffend“ (V8)', (t) async {
+    await zeigen(t, attrappe: Attrappe(person: Nutzer.verwaltung));
+    await t.tap(find.text('Mich betreffend'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Muster Immobilien AG'), findsWidgets);
+  });
+
+  testWidgets('Technik: Reiter „Alle“ mit Filter', (t) async {
+    await zeigen(t, attrappe: Attrappe(person: Nutzer.technik));
+    expect(find.text('Alle'), findsOneWidget);
+    await t.tap(find.text('Alle'));
+    await t.pumpAndSettle();
+    expect(find.text('Entwürfe für Verwalter anlegen'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilterChip, 'Widerrufen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Keine Vollmacht'), findsOneWidget);
+  });
+
+  testWidgets('Geteiltes Telefon: nur ansehen, kein PDF, kein Signieren, kein Hochladen (V11)', (t) async {
+    await zeigen(t, attrappe: Attrappe(geteiltesTelefon: true));
+    expect(find.textContaining('Am geteilten Telefon kannst du Vollmachten nur ansehen'), findsOneWidget);
+    await t.tap(find.textContaining('Lea Probst'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('nur ansehen', skipOffstage: false), findsOneWidget);
+    expect(find.text('Digital signieren'), findsNothing);
+    expect(find.text('PDF ansehen'), findsNothing);
+    expect(find.textContaining('hochladen'), findsNothing);
+    expect(find.text('Drucken'), findsNothing);
   });
 
   testWidgets('Desktop (Station): Leiste links', (t) async {
-    await zeigen(t, const Size(1280, 800));
+    await zeigen(t, groesse: const Size(1280, 800));
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('Fehler zeigt Nochmals und laedt neu', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
-    a.erzwungen['GET /api/auth/me'] = (status: 503, json: {'error': 'Wartung'});
-    await t.tap(find.text('Mein Konto'));
-    await t.pumpAndSettle();
+  testWidgets('Fehler zeigt Nochmals und lädt neu', (t) async {
+    final a = Attrappe();
+    a.erzwungen['GET /api/vollmachten'] = (status: 503, json: {'error': 'Wartung'});
+    await zeigen(t, attrappe: a);
     expect(find.text('Nochmals'), findsOneWidget);
     await t.tap(find.text('Nochmals'));
     await t.pumpAndSettle();
-    expect(find.text('erika.muster@example.org'), findsOneWidget);
+    await sichtbar(t, find.text('Hans Beispiel'));
+    expect(find.text('Hans Beispiel'), findsOneWidget);
   });
 
-  test('Kennung, Ordner und Logo passen zusammen', () {
-    expect(appAngaben.kennung, matches(RegExp(r'^ch\.rosenweg4303\.[a-z][a-z0-9]*$')));
-    expect(appAngaben.ordner, startsWith('rosenweg-'));
-    expect(File('assets/logo/${appAngaben.ordner}-512.png').existsSync(), isTrue);
-    expect(File('assets/logo/${appAngaben.ordner}-klein.png').existsSync(), isTrue);
+  test('Abfrage im Hintergrund: erst still, dann „bitte unterschreiben“ und „aktiv“, Versammlung einmal je Frist', () async {
+    final a = Attrappe();
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    await s.starten();
+    final k = HintergrundKontext(sitzung: s, speicher: AppSpeicher.imSpeicher(), imHintergrund: true);
+    await vollmachtenAbfrage(k);
+    expect(Benachrichtigung.attrappe, isEmpty, reason: 'erstes Mal nur merken; die allgemeine Vollmacht gilt für die Versammlung');
+    a.neueVollmachten();
+    await vollmachtenAbfrage(k);
+    final b = Benachrichtigung.attrappe!;
+    expect(b.map((x) => x.titel), containsAll(['Bitte unterschreiben', 'Vollmacht ist aktiv']));
+    expect(b.firstWhere((x) => x.titel == 'Bitte unterschreiben').ziel, '${zielVollmacht}7');
+    expect(b.firstWhere((x) => x.titel == 'Vollmacht ist aktiv').ziel, '${zielVollmacht}8');
+    expect(b.any((x) => x.ziel == zielVersammlung), isFalse);
+  });
+
+  test('Abfrage: ohne Vollmacht und ohne offene Unterschrift erinnert die Versammlung (14 Tage)', () async {
+    final a = Attrappe();
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    await s.starten();
+    // alle Entwürfe von Erika weg, ihre aktive allgemeine Vollmacht widerrufen: keine gilt für die Versammlung
+    for (final id in [1, 2, 3]) {
+      await a.senden('POST', '/api/vollmachten/$id/revoke', koerper: {'grund': 'Test'});
+    }
+    final k = HintergrundKontext(sitzung: s, speicher: AppSpeicher.imSpeicher(), imHintergrund: true);
+    await vollmachtenAbfrage(k);
+    final b = Benachrichtigung.attrappe!;
+    expect(b.single.titel, 'Versammlung in 12 Tagen');
+    expect(b.single.ziel, '${zielVersammlung}11');
+    Benachrichtigung.attrappe = [];
+    await vollmachtenAbfrage(k);
+    expect(Benachrichtigung.attrappe, isEmpty, reason: 'je Versammlung und Frist einmal');
+  });
+
+  test('Kennung, Ordner und Logos passen zusammen', () {
+    expect(appAngaben.kennung, 'ch.rosenweg4303.vollmachten');
+    expect(appAngaben.ordner, 'rosenweg-vollmachten');
+    for (final f in ['512', 'klein', 'verwaltung-512', 'verwaltung-klein', 'technik-512', 'technik-klein']) {
+      expect(File('assets/logo/${appAngaben.ordner}-$f.png').existsSync(), isTrue, reason: f);
+    }
+    expect(appAngaben.gruppe, RosenwegGruppe.bewohner);
+    expect(appAngaben.farbGruppen, {RosenwegGruppe.verwaltung, RosenwegGruppe.technik});
+    expect(appAngaben.farbRechte, {'vollmachten'});
   });
 }
