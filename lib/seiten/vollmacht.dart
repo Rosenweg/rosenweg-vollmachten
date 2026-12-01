@@ -8,6 +8,7 @@ import 'formular.dart';
 import 'liste.dart';
 import 'papier.dart';
 import 'pdf.dart';
+import 'signatur_bestaetigung.dart';
 
 /// Eine Vollmacht: Angaben, Stand der Unterschriften, PDF ansehen, drucken,
 /// teilen, digital signieren, unterschriebene Seiten hochladen, bearbeiten,
@@ -224,17 +225,33 @@ class _Knoepfe extends StatelessWidget {
   }
 
   Future<void> _signieren(BuildContext context) async {
+    final mitKarte = SignaturBestaetigung.mitKarte(daten);
     final ja = await frage(
       context,
       'Digital signieren?',
       'Du unterschreibst die Vollmacht an ${v.bevollmaechtigter} mit einer einfachen elektronischen Signatur (ZertES Art. 2). '
-      'Dafür bestätigst du jetzt kurz mit deinem Rosenweg-Konto. Auf dem PDF stehen dein Name, Zeit und Art der Bestätigung. '
+      '${mitKarte ? 'Dafür hältst du gleich deine Rosenweg-Karte noch einmal ans Telefon oder scannst einen Anmelde-QR aus deinem Rosenweg-Konto.' : 'Dafür bestätigst du jetzt kurz mit deinem Rosenweg-Konto.'} '
+      'Auf dem PDF stehen dein Name, Zeit und Art der Bestätigung. '
       '${v.geber.length > 1 ? 'Die anderen Vollmachtgeber unterschreiben selbst; erst dann gilt die Vollmacht.' : 'Danach gilt die Vollmacht.'}',
       ja: 'Signieren',
     );
     if (!ja || !context.mounted) return;
+    // Mit der Karte: Karte erneut oder QR aus dem Konto; auf dem eigenen Geraet auch das Konto
+    var weg = SignaturWeg.konto;
+    if (mitKarte) {
+      final w = await SignaturBestaetigung.wegWaehlen(context, mitKonto: !daten.geteilt);
+      if (w == null || !context.mounted) return;
+      weg = w;
+    }
+    String? nachweis;
+    if (weg != SignaturWeg.konto) {
+      nachweis = await SignaturBestaetigung.nachweisHolen(context, daten.api, v.id, weg);
+      if (nachweis == null || !context.mounted) return;
+    }
     await _tun(context, () async {
-      final r = await mitBestaetigung(context, () => daten.api.signieren(v.id));
+      final r = nachweis != null
+          ? await daten.api.signieren(v.id, bestaetigung: nachweis)
+          : await mitBestaetigung(context, () => daten.api.signieren(v.id));
       if (r == null) return 'Nicht unterschrieben: die Bestätigung fehlt.';
       final offen = r['signatures_remaining'];
       return r['all_signed'] == true ? 'Unterschrieben. Die Vollmacht ist jetzt aktiv.' : 'Unterschrieben. Es ${offen == 1 ? 'fehlt noch 1 Unterschrift' : 'fehlen noch ${offen ?? 'weitere'} Unterschriften'}.';
@@ -336,15 +353,18 @@ class _Knoepfe extends StatelessWidget {
   Widget build(BuildContext context) {
     final geteilt = daten.geteilt;
     return Wrap(spacing: 8, runSpacing: 8, children: [
-      if (geteilt)
+      if (geteilt) ...[
+        // Signieren geht am geteilten Telefon mit Karte oder QR (28.11.2026); Dateien gibt es dort nicht
         const SizedBox(
           width: double.infinity,
           child: Hinweis(
-            'Am geteilten Telefon kannst du die Vollmacht nur ansehen. PDF, Drucken, Signieren und Hochladen gehen an deinem eigenen Gerät '
-            'oder an einer Station, mit dem Rosenweg-Konto.',
+            'Am geteilten Telefon kannst du die Vollmacht ansehen und digital signieren (mit deiner Karte oder einem Anmelde-QR). '
+            'PDF, Drucken und Hochladen gehen an deinem eigenen Gerät oder an einer Station.',
           ),
-        )
-      else ...[
+        ),
+        if (v.darfSignieren)
+          FilledButton.tonalIcon(onPressed: () => _signieren(context), icon: const Icon(Icons.draw), label: const Text('Digital signieren')),
+      ] else ...[
         FilledButton.icon(
           onPressed: () => pdfMitDrucken(context, titel: 'Vollmacht ${v.nummer ?? ''}'.trim(), laden: () => daten.pdf(v)),
           icon: const Icon(Icons.picture_as_pdf),

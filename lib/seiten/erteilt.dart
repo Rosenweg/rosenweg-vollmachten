@@ -45,7 +45,7 @@ class ErteiltSeite extends StatelessWidget {
                 if (daten.geteilt)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
-                    child: Hinweis('Am geteilten Telefon kannst du Vollmachten nur ansehen. Zum Unterschreiben melde dich an deinem eigenen Gerät mit dem Rosenweg-Konto an.'),
+                    child: Hinweis('Am geteilten Telefon kannst du Vollmachten ansehen und digital signieren – mit deiner Rosenweg-Karte oder einem Anmelde-QR. PDF und Hochladen gehen an deinem eigenen Gerät.'),
                   ),
                 if (offen > 0)
                   Padding(

@@ -36,7 +36,8 @@ Die App ist **rot** für Eigentümer, Mieter und Bevollmächtigte. **Blau** wird
 
 ## Unterschreiben
 
-- **Digital signieren**: einfache elektronische Signatur (ZertES Art. 2). Dafür bestätigst du kurz mit dem Rosenweg-Konto; die Karte reicht dazu nicht. Auf dem PDF stehen Name, Zeit und Art der Bestätigung. Nie über Zugangstoken oder MCP.
+- **Digital signieren**: einfache elektronische Signatur (ZertES Art. 2). Mit dem Rosenweg-Konto bestätigst du kurz mit einer frischen Anmeldung. Mit der Karte angemeldet (auch am geteilten Telefon) bestätigst du direkt davor noch einmal: **Rosenweg-Karte hinhalten** oder einen **Anmelde-QR aus dem Rosenweg-Konto scannen** (Portal → rosenweg4303.ch/smartphones → „App auf eigenem Handy“). Die Bestätigung gilt 2 Minuten und nur für diese Vollmacht. Auf dem PDF stehen Name, Zeit und Art der Bestätigung (z. B. „Rosenweg-Karte … erneut vorgelegt“). Nie über Zugangstoken oder MCP.
+  Hinweis zur Beweiskraft: Rechtlich ist es jedes Mal dieselbe einfache elektronische Signatur. Die Karte ist aber ein schwächerer Nachweis als das Konto, weil sich ihre Seriennummer kopieren lässt. Wer eine Vollmacht prüft, sieht auf dem PDF, womit bestätigt wurde (Haupt-API, docs/sicherheit.md 4.11).
 - **Papier**: *Drucken* (Systemdialog, an den Stationen auf den Hausdrucker), unterschreiben, dann **Unterschriebene Seiten hochladen**: jede Seite fotografieren, die App macht daraus eine PDF. Oder eine fertige PDF wählen.
 - Danach: **PDF ansehen**, **Teilen**, **Widerrufen** (Vollmachtgeber, Technik, Präsident), **Löschen** (Entwürfe).
 - Verwaltung mit Schreibrecht: **Papier aktivieren**, wenn das Original vorliegt. **Von der KI prüfen** (Verwaltung, Technik, Präsident) nur auf Knopfdruck und nach dem Hinweis, dass die PDF an einen externen Dienst (OpenRouter, Anthropic) geht.
@@ -47,7 +48,7 @@ Ohne Push-Dienst und ohne Mail, über die Abfrage im Hintergrund (Android etwa a
 
 ## Geteilte Telefone
 
-Nur ansehen: keine PDF, kein Signieren (dort gibt es keine frische Anmeldung mit dem Konto), kein Hochladen. Dafür das eigene Gerät oder eine Station nehmen.
+Ansehen und **digital signieren** (mit Karte oder Anmelde-QR, siehe oben). Keine PDF und kein Hochladen, weil es dort keine Dateien gibt. Dafür das eigene Gerät oder eine Station nehmen.
 
 ## Aktualisieren
 

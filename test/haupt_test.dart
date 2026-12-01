@@ -8,6 +8,7 @@ import 'package:rosenweg_vollmachten/abfrage.dart';
 import 'package:rosenweg_vollmachten/app.dart';
 import 'package:rosenweg_vollmachten/attrappe.dart';
 import 'package:rosenweg_vollmachten/seiten/haupt.dart';
+import 'package:rosenweg_vollmachten/seiten/signatur_bestaetigung.dart';
 
 Future<void> sichtbar(WidgetTester t, Finder f) async {
   await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
@@ -218,16 +219,81 @@ void main() {
     expect(find.textContaining('Keine Vollmacht'), findsOneWidget);
   });
 
-  testWidgets('Geteiltes Telefon: nur ansehen, kein PDF, kein Signieren, kein Hochladen (V11)', (t) async {
+  testWidgets('Geteiltes Telefon: ansehen und signieren, kein PDF, kein Hochladen (V11)', (t) async {
     await zeigen(t, attrappe: Attrappe(geteiltesTelefon: true));
-    expect(find.textContaining('Am geteilten Telefon kannst du Vollmachten nur ansehen'), findsOneWidget);
+    expect(find.textContaining('Am geteilten Telefon kannst du Vollmachten ansehen und digital signieren'), findsOneWidget);
+    await sichtbar(t, find.textContaining('Lea Probst'));
     await t.tap(find.textContaining('Lea Probst'));
     await t.pumpAndSettle();
-    expect(find.textContaining('nur ansehen', skipOffstage: false), findsOneWidget);
-    expect(find.text('Digital signieren'), findsNothing);
+    await sichtbar(t, find.text('Digital signieren'));
+    expect(find.textContaining('ansehen und digital signieren', skipOffstage: false), findsOneWidget);
+    expect(find.text('Digital signieren'), findsOneWidget);
     expect(find.text('PDF ansehen'), findsNothing);
     expect(find.textContaining('hochladen'), findsNothing);
     expect(find.text('Drucken'), findsNothing);
+  });
+
+  group('Signieren mit Karte oder QR (geteiltes Telefon)', () {
+    tearDown(() {
+      SignaturBestaetigung.karteErsatz = null;
+      SignaturBestaetigung.qrErsatz = null;
+    });
+
+    Future<Attrappe> bisZurWahl(WidgetTester t) async {
+      final (a, _) = await zeigen(t, attrappe: Attrappe(geteiltesTelefon: true));
+      await sichtbar(t, find.textContaining('Lea Probst'));
+      await t.tap(find.textContaining('Lea Probst'));
+      await t.pumpAndSettle();
+      await sichtbar(t, find.text('Digital signieren'));
+      await t.tap(find.text('Digital signieren'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Rosenweg-Karte noch einmal ans Telefon'), findsOneWidget);
+      await t.tap(find.text('Signieren'));
+      await t.pumpAndSettle();
+      expect(find.text('Unterschrift bestätigen'), findsOneWidget);
+      expect(find.byKey(const Key('weg-konto')), findsNothing, reason: 'am geteilten Telefon kein Konto-Weg');
+      return a;
+    }
+
+    testWidgets('Karte erneut hinhalten: Nachweis holen, damit signieren', (t) async {
+      SignaturBestaetigung.karteErsatz = (_) async => Attrappe.karteUid;
+      final a = await bisZurWahl(t);
+      await t.tap(find.byKey(const Key('weg-karte')));
+      await t.pumpAndSettle();
+      final b = a.anfragen.singleWhere((r) => r.pfad == '/api/vollmachten/3/sign-bestaetigung');
+      expect(b.koerper, {'methode': 'karte', 'uid': Attrappe.karteUid});
+      final s = a.anfragen.singleWhere((r) => r.pfad == '/api/vollmachten/3/sign-digital');
+      expect(s.koerper, {'bestaetigung': 'rw_sigb_attrappe3'});
+      expect(find.textContaining('Unterschrieben. Die Vollmacht ist jetzt aktiv.'), findsOneWidget);
+      expect(find.textContaining('erneut vorgelegt', skipOffstage: false), findsWidgets);
+    });
+
+    testWidgets('Anmelde-QR aus dem Konto scannen', (t) async {
+      SignaturBestaetigung.qrErsatz = (_) async => Attrappe.kontoQr;
+      final a = await bisZurWahl(t);
+      await t.tap(find.byKey(const Key('weg-qr')));
+      await t.pumpAndSettle();
+      expect(a.anfragen.singleWhere((r) => r.pfad == '/api/vollmachten/3/sign-bestaetigung').koerper,
+          {'methode': 'qr', 'code': Attrappe.kontoQr});
+      expect(find.textContaining('Unterschrieben.'), findsOneWidget);
+    });
+
+    testWidgets('fremde Karte: Meldung, nicht signiert', (t) async {
+      SignaturBestaetigung.karteErsatz = (_) async => '0411223344556677';
+      final a = await bisZurWahl(t);
+      await t.tap(find.byKey(const Key('weg-karte')));
+      await t.pumpAndSettle();
+      expect(find.textContaining('gehört nicht zu deinem Konto'), findsOneWidget);
+      expect(a.anfragen.where((r) => r.pfad == '/api/vollmachten/3/sign-digital'), isEmpty);
+    });
+
+    testWidgets('Karte lesen abgebrochen: nichts geschickt', (t) async {
+      SignaturBestaetigung.karteErsatz = (_) async => null;
+      final a = await bisZurWahl(t);
+      await t.tap(find.byKey(const Key('weg-karte')));
+      await t.pumpAndSettle();
+      expect(a.anfragen.where((r) => r.pfad.contains('/sign-')), isEmpty);
+    });
   });
 
   testWidgets('Desktop (Station): Leiste links', (t) async {

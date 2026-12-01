@@ -39,6 +39,13 @@ class Attrappe implements Transport {
 
   final Nutzer person;
   final bool geteiltesTelefon;
+
+  /// Mit der Karte angemeldet (am geteilten Telefon immer): signieren nur mit Nachweis.
+  bool get mitKarte => geteiltesTelefon;
+
+  /// Karte der Person bzw. ein Anmelde-QR aus ihrem Konto (fuer den Nachweis beim Signieren).
+  static const karteUid = '04D4C227C22A81';
+  static const kontoQr = 'RWAPP1:attrappe-konto-qr-0001';
   final anfragen = <({String methode, String pfad, Object? koerper})>[];
   final erzwungen = <String, ApiAntwort>{};
 
@@ -177,7 +184,7 @@ class Attrappe implements Transport {
       'ich_bevollmaechtigter': _fuerMich(v),
       'ich_unterschrieben': geber && !meineOffen,
       'darf_bearbeiten': entwurf && !signiert && (_tp || geber || ersteller),
-      'darf_signieren': entwurf && meineOffen && _eigentuemer && !geteiltesTelefon,
+      'darf_signieren': entwurf && meineOffen && _eigentuemer,
       'darf_hochladen': _tp || (entwurf && geber && _eigentuemer && !geteiltesTelefon),
       'darf_loeschen': _tp || ((geber || ersteller) && entwurf),
       'darf_ki': (person == Nutzer.verwaltung || _tp) && hatPdf,
@@ -343,13 +350,26 @@ class Attrappe implements Transport {
         case 'DELETE ':
           _vm.remove(v);
           return (status: 200, json: {'ok': true});
+        case 'POST sign-bestaetigung':
+          // wie api/lib/signaturbestaetigung.js: Karte der Person bzw. QR aus dem Konto
+          final ok = (k['methode'] == 'karte' && k['uid'] == karteUid) || (k['methode'] == 'qr' && k['code'] == kontoQr);
+          if (!ok) return (status: 403, json: {'error': 'Diese Karte gehört nicht zu deinem Konto oder ist gesperrt.'});
+          return (status: 200, json: {'bestaetigung': 'rw_sigb_attrappe$id', 'gueltig_s': 120, 'methode': k['methode']});
         case 'POST sign-digital':
           if (!_zeile(v)['darf_signieren']) return (status: 403, json: {'error': 'Du bist nicht als Vollmachtgeber dieser Vollmacht eingetragen'});
+          if (mitKarte && k['bestaetigung'] != 'rw_sigb_attrappe$id') {
+            return (status: 403, json: {
+              'error': 'Bitte vor dem Signieren deine Rosenweg-Karte erneut ans Telefon halten oder einen Anmelde-QR aus deinem Rosenweg-Konto scannen.',
+              'fehler': 'karte_bestaetigen', 'karte_bestaetigung': true, 'reauth': !geteiltesTelefon,
+            });
+          }
           for (final g in v['vollmachtgeber_liste'] as List) {
             if (g['email'] == email && g['signed_at'] == null) {
               g['signatur_typ'] = 'digital';
               g['signed_at'] = '2026-11-28T10:00:00Z';
-              g['signed_bestaetigung'] = 'Rosenweg-Konto, frisch angemeldet in der App am 28.11.2026 um 10:59 Uhr';
+              g['signed_bestaetigung'] = mitKarte
+                  ? 'Rosenweg-Karte 4F2A9C erneut vorgelegt am 28.11.2026 um 10:59 Uhr (angemeldet am geteilten Telefon 2098)'
+                  : 'Rosenweg-Konto, frisch angemeldet in der App am 28.11.2026 um 10:59 Uhr';
             }
           }
           _nachziehen(v);
