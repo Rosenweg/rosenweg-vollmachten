@@ -20,8 +20,8 @@ const appAngaben = RosenwegApp(
   // Farbe nach der freigeschalteten Funktion (rosenweg_basis docs/gruppenfarbe.md):
   // rot Eigentuemer, Mieter, Bevollmaechtigte (eigene Vollmachten); blau Ausschuss
   // und Verwaltung mit dem Seitenrecht „vollmachten“ (mindestens lesen: sie sehen
-  // die Vollmachten ihrer STWEG); gruen Technik und Praesident (alle STWEGs).
-  farbGruppen: {RosenwegGruppe.verwaltung, RosenwegGruppe.technik},
+  // die Vollmachten ihrer STWEG); blau auch Technik und Praesident (alle STWEGs).
+  farbGruppen: {RosenwegGruppe.verwaltung},
   farbRechte: {'vollmachten'},
 );
 
