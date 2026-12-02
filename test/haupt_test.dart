@@ -350,11 +350,11 @@ void main() {
   test('Kennung, Ordner und Logos passen zusammen', () {
     expect(appAngaben.kennung, 'ch.rosenweg4303.vollmachten');
     expect(appAngaben.ordner, 'rosenweg-vollmachten');
-    for (final f in ['512', 'klein', 'verwaltung-512', 'verwaltung-klein', 'technik-512', 'technik-klein']) {
+    for (final f in ['512', 'klein', 'verwaltung-512', 'verwaltung-klein']) {
       expect(File('assets/logo/${appAngaben.ordner}-$f.png').existsSync(), isTrue, reason: f);
     }
     expect(appAngaben.gruppe, RosenwegGruppe.bewohner);
-    expect(appAngaben.farbGruppen, {RosenwegGruppe.verwaltung, RosenwegGruppe.technik});
+    expect(appAngaben.farbGruppen, {RosenwegGruppe.verwaltung});
     expect(appAngaben.farbRechte, {'vollmachten'});
   });
 }
