@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../abfrage.dart';
+import '../app.dart';
 import '../daten.dart';
 import '../vollmachten.dart';
 import 'alle.dart';
@@ -28,7 +29,8 @@ import 'vorlagen.dart';
 /// Was jemand sieht und darf, meldet der Server (GET /api/vollmachten); die
 /// Farbe der App folgt der Person (rot, blau, gruen – Basis).
 ///
-/// Ohne Push: beim Oeffnen, bei der Rueckkehr und alle 15 Minuten laedt die
+/// Push (FCM, sonst eigene Verbindung): jede Meldung stoesst die Abfrage an,
+/// bei offener App laedt sie neu ([neueDaten]). Sonst: beim Oeffnen, bei der Rueckkehr und alle 15 Minuten laedt die
 /// App neu; Android/iOS fragen zusaetzlich im Hintergrund (nie auf geteilten
 /// Telefonen).
 class Haupt extends StatefulWidget {
@@ -58,7 +60,12 @@ class _HauptState extends State<Haupt> {
   void initState() {
     super.initState();
     // Abmelden (Konto-Menue oder Einstellungen): aufraeumen wie bisher im eigenen Menue
-    _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
+    // (nicht in der Vorfuehrung: die echte Anmeldung beim System bleibt)
+    if (!vorfuehrungLaeuft) {
+      _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
+    }
+    // Meldung (Push) bei offener App: neu laden
+    neueDaten.addListener(_neueDaten);
     WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());
   }
 
@@ -68,7 +75,7 @@ class _HauptState extends State<Haupt> {
       _abo = Benachrichtigung.angetippt.listen(_ziel);
       final z = await Benachrichtigung.startZiel();
       if (z != null) await _ziel(z);
-      if (widget.sitzung.geteiltesTelefon) return;
+      if (widget.sitzung.geteiltesTelefon || vorfuehrungLaeuft) return;
       await widget.hintergrund?.call();
       await Benachrichtigung.erlaubnisFragen();
     } catch (e) {
@@ -96,16 +103,21 @@ class _HauptState extends State<Haupt> {
     }
   }
 
+  void _neueDaten() {
+    if (mounted && !vorfuehrungLaeuft) daten.laden();
+  }
+
   Future<void> _nachfragen() async {
     await daten.laden();
     // Am Computer fragt kein System im Hintergrund: solange die App laeuft
-    if (!HintergrundAbfrage.vomSystem && !widget.sitzung.geteiltesTelefon) {
+    if (!HintergrundAbfrage.vomSystem && !widget.sitzung.geteiltesTelefon && !vorfuehrungLaeuft) {
       await HintergrundAbfrage.einmal(widget.sitzung.app, vollmachtenAbfrage, sitzung: widget.sitzung);
     }
   }
 
   @override
   void dispose() {
+    neueDaten.removeListener(_neueDaten);
     _abmeldenAbmelden?.call();
     _abo?.cancel();
     daten.dispose();
