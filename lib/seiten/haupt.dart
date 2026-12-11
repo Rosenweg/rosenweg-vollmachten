@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../abfrage.dart';
+import '../app.dart';
 import '../daten.dart';
 import '../vollmachten.dart';
 import 'alle.dart';
@@ -28,7 +29,8 @@ import 'vorlagen.dart';
 /// Was jemand sieht und darf, meldet der Server (GET /api/vollmachten); die
 /// Farbe der App folgt der Person (rot, blau, gruen – Basis).
 ///
-/// Ohne Push: beim Oeffnen, bei der Rueckkehr und alle 15 Minuten laedt die
+/// Push (FCM, sonst eigene Verbindung): jede Meldung stoesst die Abfrage an,
+/// bei offener App laedt sie neu ([neueDaten]). Sonst: beim Oeffnen, bei der Rueckkehr und alle 15 Minuten laedt die
 /// App neu; Android/iOS fragen zusaetzlich im Hintergrund (nie auf geteilten
 /// Telefonen).
 class Haupt extends StatefulWidget {
@@ -52,9 +54,18 @@ class _HauptState extends State<Haupt> {
   late final daten = VollmachtDaten(widget.sitzung, pdf: widget.pdf, upload: widget.upload);
   StreamSubscription<String>? _abo;
 
+  void Function()? _abmeldenAbmelden;
+
   @override
   void initState() {
     super.initState();
+    // Abmelden (Konto-Menue oder Einstellungen): aufraeumen wie bisher im eigenen Menue
+    // (nicht in der Vorfuehrung: die echte Anmeldung beim System bleibt)
+    if (!vorfuehrungLaeuft) {
+      _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
+    }
+    // Meldung (Push) bei offener App: neu laden
+    neueDaten.addListener(_neueDaten);
     WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());
   }
 
@@ -64,7 +75,7 @@ class _HauptState extends State<Haupt> {
       _abo = Benachrichtigung.angetippt.listen(_ziel);
       final z = await Benachrichtigung.startZiel();
       if (z != null) await _ziel(z);
-      if (widget.sitzung.geteiltesTelefon) return;
+      if (widget.sitzung.geteiltesTelefon || vorfuehrungLaeuft) return;
       await widget.hintergrund?.call();
       await Benachrichtigung.erlaubnisFragen();
     } catch (e) {
@@ -92,16 +103,22 @@ class _HauptState extends State<Haupt> {
     }
   }
 
+  void _neueDaten() {
+    if (mounted && !vorfuehrungLaeuft) daten.laden();
+  }
+
   Future<void> _nachfragen() async {
     await daten.laden();
     // Am Computer fragt kein System im Hintergrund: solange die App laeuft
-    if (!HintergrundAbfrage.vomSystem && !widget.sitzung.geteiltesTelefon) {
+    if (!HintergrundAbfrage.vomSystem && !widget.sitzung.geteiltesTelefon && !vorfuehrungLaeuft) {
       await HintergrundAbfrage.einmal(widget.sitzung.app, vollmachtenAbfrage, sitzung: widget.sitzung);
     }
   }
 
   @override
   void dispose() {
+    neueDaten.removeListener(_neueDaten);
+    _abmeldenAbmelden?.call();
     _abo?.cancel();
     daten.dispose();
     super.dispose();
@@ -129,8 +146,9 @@ class _HauptState extends State<Haupt> {
             ),
             aktionen: [
               IconButton(tooltip: 'Neu laden', icon: const Icon(Icons.refresh), onPressed: daten.laden),
-              _Menue(sitzung: s),
             ],
+            // Konto-Menue der Basis: Einstellungen, Über, Abmelden
+            sitzung: s,
             ziele: [
               if (erteilt)
                 GeruestZiel(
@@ -165,36 +183,4 @@ class _HauptState extends State<Haupt> {
       ),
     );
   }
-}
-
-/// Menue oben rechts: Anmeldung, Ueber, Abmelden (nicht auf geteilten
-/// Telefonen – dort meldet Rosenweg Geraet ab). Abmelden meldet auch die
-/// Abfrage im Hintergrund ab.
-class _Menue extends StatelessWidget {
-  const _Menue({required this.sitzung});
-  final RosenwegSitzung sitzung;
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-        tooltip: 'Mehr',
-        onSelected: (w) async {
-          switch (w) {
-            case 'anmeldung':
-              await zeigeAnmeldung(context, sitzung);
-            case 'ueber':
-              await zeigeUeber(context, sitzung.app);
-            case 'abmelden':
-              if (await frage(context, 'Abmelden?', 'Danach musst du dich neu anmelden. Benachrichtigungen kommen erst wieder nach der Anmeldung.',
-                  ja: 'Abmelden')) {
-                await HintergrundAbfrage.abmelden(sitzung.app);
-                await sitzung.abmelden();
-              }
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 'anmeldung', child: Text('Anmeldung: ${sitzung.name ?? 'angemeldet'}')),
-          PopupMenuItem(value: 'ueber', child: Text('Über ${sitzung.app.name}')),
-          if (!sitzung.geteiltesTelefon) const PopupMenuItem(value: 'abmelden', child: Text('Abmelden')),
-        ],
-      );
 }
