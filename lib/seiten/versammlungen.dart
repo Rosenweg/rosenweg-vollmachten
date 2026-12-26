@@ -45,7 +45,7 @@ class _VersammlungenListeState extends State<VersammlungenListe> {
   Widget build(BuildContext context) {
     final stwegs = _stwegs;
     if (stwegs.isEmpty) {
-      return const Padding(padding: EdgeInsets.all(16), child: Hinweis('Für deine STWEG gibt es noch keine Versammlung im Kalender.'));
+      return const Padding(padding: EdgeInsets.all(16), child: Hinweis('Für Ihre STWEG gibt es noch keine Versammlung im Kalender.'));
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (stwegs.length > 1)

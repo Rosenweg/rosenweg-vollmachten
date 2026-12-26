@@ -353,13 +353,13 @@ class Attrappe implements Transport {
         case 'POST sign-bestaetigung':
           // wie api/lib/signaturbestaetigung.js: Karte der Person bzw. QR aus dem Konto
           final ok = (k['methode'] == 'karte' && k['uid'] == karteUid) || (k['methode'] == 'qr' && k['code'] == kontoQr);
-          if (!ok) return (status: 403, json: {'error': 'Diese Karte gehört nicht zu deinem Konto oder ist gesperrt.'});
+          if (!ok) return (status: 403, json: {'error': 'Diese Karte gehört nicht zu Ihrem Konto oder ist gesperrt.'});
           return (status: 200, json: {'bestaetigung': 'rw_sigb_attrappe$id', 'gueltig_s': 120, 'methode': k['methode']});
         case 'POST sign-digital':
-          if (!_zeile(v)['darf_signieren']) return (status: 403, json: {'error': 'Du bist nicht als Vollmachtgeber dieser Vollmacht eingetragen'});
+          if (!_zeile(v)['darf_signieren']) return (status: 403, json: {'error': 'Sie sind nicht als Vollmachtgeber dieser Vollmacht eingetragen'});
           if (mitKarte && k['bestaetigung'] != 'rw_sigb_attrappe$id') {
             return (status: 403, json: {
-              'error': 'Bitte vor dem Signieren deine Rosenweg-Karte erneut ans Telefon halten oder einen Anmelde-QR aus deinem Rosenweg-Konto scannen.',
+              'error': 'Bitte vor dem Signieren Ihre Rosenweg-Karte erneut ans Telefon halten oder einen Anmelde-QR aus Ihrem Rosenweg-Konto scannen.',
               'fehler': 'karte_bestaetigen', 'karte_bestaetigung': true, 'reauth': !geteiltesTelefon,
             });
           }

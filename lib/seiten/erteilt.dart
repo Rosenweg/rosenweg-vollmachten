@@ -39,19 +39,19 @@ class ErteiltSeite extends StatelessWidget {
               vollmachten: daten.erteilt,
               mitVollgeber: false,
               leer: daten.kopf.erteilen
-                  ? 'Du hast noch keine Vollmacht erteilt. Mit „Neue Vollmacht“ legst du eine an – zum Beispiel für die nächste Versammlung.'
-                  : 'Du hast keine Vollmacht erteilt.',
+                  ? 'Sie haben noch keine Vollmacht erteilt. Mit „Neue Vollmacht“ legen Sie eine an – zum Beispiel für die nächste Versammlung.'
+                  : 'Sie haben keine Vollmacht erteilt.',
               kopf: [
                 if (daten.geteilt)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
-                    child: Hinweis('Am geteilten Telefon kannst du Vollmachten ansehen und digital signieren – mit deiner Rosenweg-Karte oder einem Anmelde-QR. PDF und Hochladen gehen an deinem eigenen Gerät.'),
+                    child: Hinweis('Am geteilten Telefon können Sie Vollmachten ansehen und digital signieren – mit Ihrer Rosenweg-Karte oder einem Anmelde-QR. PDF und Hochladen gehen an Ihrem eigenen Gerät.'),
                   ),
                 if (offen > 0)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Hinweis(
-                      offen == 1 ? 'Eine Vollmacht wartet auf deine Unterschrift.' : '$offen Vollmachten warten auf deine Unterschrift.',
+                      offen == 1 ? 'Eine Vollmacht wartet auf Ihre Unterschrift.' : '$offen Vollmachten warten auf Ihre Unterschrift.',
                       art: HinweisArt.warnung,
                     ),
                   ),

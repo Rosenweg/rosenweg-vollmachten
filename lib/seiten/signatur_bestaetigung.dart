@@ -43,7 +43,7 @@ class SignaturBestaetigung {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text('Damit niemand an einem offenen Telefon für dich unterschreibt, bestätigst du jetzt noch einmal.'),
+              child: Text('Damit niemand an einem offenen Telefon für Sie unterschreibt, bestätigen Sie jetzt noch einmal.'),
             ),
             SimpleDialogOption(
               key: const Key('weg-karte'),
@@ -51,7 +51,7 @@ class SignaturBestaetigung {
               child: const ListTile(
                 leading: Icon(Icons.contactless_outlined),
                 title: Text('Rosenweg-Karte hinhalten'),
-                subtitle: Text('Deine Karte hinten ans Telefon halten.'),
+                subtitle: Text('Ihre Karte hinten ans Telefon halten.'),
               ),
             ),
             SimpleDialogOption(
@@ -87,7 +87,7 @@ class SignaturBestaetigung {
   static Future<String?> _karte(BuildContext context) => (karteErsatz ?? (c) => karteLesen(
         c,
         titel: 'Unterschrift mit der Karte bestätigen',
-        hinweis: 'Deine Rosenweg-Karte hinten ans Telefon halten.',
+        hinweis: 'Ihre Rosenweg-Karte hinten ans Telefon halten.',
       ))(context);
 
   static Future<String?> _qr(BuildContext context) => (qrErsatz ?? (c) => codeScannen(

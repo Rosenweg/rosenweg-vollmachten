@@ -63,7 +63,7 @@ class _PapierSeiteState extends State<PapierSeite> {
       if (!mounted) return;
       await mitFortschritt<void>(context, 'Unterschriebene Vollmacht wird hochgeladen …', (f) => widget.daten.api.hochladen(widget.v.id, pdf, alsAdmin: _alsAdmin, fortschritt: f));
       if (!mounted) return;
-      zeigeMeldung(context, 'Hochgeladen. ${_alsAdmin ? 'Alle Vollmachtgeber gelten als unterschrieben.' : 'Deine Unterschrift ist erfasst.'}');
+      zeigeMeldung(context, 'Hochgeladen. ${_alsAdmin ? 'Alle Vollmachtgeber gelten als unterschrieben.' : 'Ihre Unterschrift ist erfasst.'}');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
@@ -144,7 +144,7 @@ class _PapierSeiteState extends State<PapierSeite> {
             label: Text(_pdf != null ? 'PDF hochladen' : (_seiten.length > 1 ? '${_seiten.length} Seiten als PDF hochladen' : 'Als PDF hochladen')),
           ),
           const SizedBox(height: 8),
-          Text('Mit dem Hochladen erklärst du, dass die Unterschrift echt ist. Die Verwaltung kann sie prüfen.', style: t.bodySmall),
+          Text('Mit dem Hochladen erklären Sie, dass die Unterschrift echt ist. Die Verwaltung kann sie prüfen.', style: t.bodySmall),
         ]),
       ),
     );
