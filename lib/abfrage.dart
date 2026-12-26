@@ -42,8 +42,8 @@ Future<void> vollmachtenAbfrage(HintergrundKontext k) async {
   String nr(Meldung m) => m.nummer != null ? 'Nr. ${m.nummer}' : 'Vollmacht ${m.id}';
 
   await melden('unterschreiben', n.unterschreiben, (_) => 'offen', 'Bitte unterschreiben',
-      (m) => 'Vollmacht an ${m.bevollmaechtigter ?? 'eine Person'} (${nr(m)}) wartet auf deine Unterschrift', 'unterschreiben');
-  await melden('aktiv', n.aktiv, (_) => 'aktiv', 'Vollmacht ist aktiv', (m) => '${m.von ?? 'Eine Person'} hat dich bevollmächtigt (${nr(m)})', 'vollmachten');
+      (m) => 'Vollmacht an ${m.bevollmaechtigter ?? 'eine Person'} (${nr(m)}) wartet auf Ihre Unterschrift', 'unterschreiben');
+  await melden('aktiv', n.aktiv, (_) => 'aktiv', 'Vollmacht ist aktiv', (m) => '${m.von ?? 'Eine Person'} hat Sie bevollmächtigt (${nr(m)})', 'vollmachten');
   await melden('widerrufen', n.widerrufen, (_) => 'widerrufen', 'Vollmacht widerrufen',
       (m) => 'Die Vollmacht von ${m.von ?? 'einer Person'} an ${m.bevollmaechtigter ?? 'eine Person'} wurde widerrufen (${nr(m)})', 'vollmachten');
   await melden('neu-aktiv', n.neuAktiv, (_) => 'aktiv', 'Neue aktive Vollmacht',
@@ -70,8 +70,8 @@ Future<void> vollmachtenAbfrage(HintergrundKontext k) async {
         id: Benachrichtigung.idFuer('versammlung-$schluessel'),
         titel: v.offen.isNotEmpty ? 'Vollmacht noch unterschreiben' : 'Versammlung in ${v.tage} ${v.tage == 1 ? 'Tag' : 'Tagen'}',
         text: v.offen.isNotEmpty
-            ? '${v.titel} (${terminText(v.start)}): deine Unterschrift fehlt noch'
-            : '${v.titel} (${terminText(v.start)}): Kannst du nicht teilnehmen? Erteile eine Vollmacht',
+            ? '${v.titel} (${terminText(v.start)}): Ihre Unterschrift fehlt noch'
+            : '${v.titel} (${terminText(v.start)}): Können Sie nicht teilnehmen? Erteilen Sie eine Vollmacht',
         ziel: v.offen.isNotEmpty ? '$zielVollmacht${v.offen.first}' : '$zielVersammlung${v.terminId}',
         kanal: 'versammlung',
       );

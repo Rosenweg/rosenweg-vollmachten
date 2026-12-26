@@ -40,7 +40,7 @@ void main() {
     expect(find.text('Mich betreffend'), findsOneWidget);
     expect(find.text('STWEG'), findsNothing);
     expect(find.text('Vorlagen'), findsNothing);
-    expect(find.text('Eine Vollmacht wartet auf deine Unterschrift.'), findsOneWidget);
+    expect(find.text('Eine Vollmacht wartet auf Ihre Unterschrift.'), findsOneWidget);
     expect(find.text('Entwürfe'), findsOneWidget);
     await sichtbar(t, find.text('Hans Beispiel'));
     expect(find.text('Aktiv'), findsOneWidget);
@@ -90,7 +90,7 @@ void main() {
     await t.tap(find.textContaining('Muster Immobilien AG'));
     await t.pumpAndSettle();
     expect(find.text('Vollmachtgeber (2)'), findsOneWidget);
-    expect(find.textContaining('Du hast unterschrieben. Es fehlt noch 1 Unterschrift'), findsOneWidget);
+    expect(find.textContaining('Sie haben unterschrieben. Es fehlt noch 1 Unterschrift'), findsOneWidget);
     await sichtbar(t, find.text('Weisung'));
     expect(find.text('Ordentliche Eigentümerversammlung 2026'), findsOneWidget);
     expect(find.textContaining('Traktandum 4'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
     expect(find.text('Neue Vollmacht'), findsWidgets);
     // die einzige Wohnung ist vorgewählt, ich selbst bin erster Vollmachtgeber
     expect(find.text('Erika Muster'), findsOneWidget);
-    await t.tap(find.text('Wen bevollmächtigst du?'));
+    await t.tap(find.text('Wen bevollmächtigen Sie?'));
     await t.pumpAndSettle();
     await t.tap(find.text('Externe Person (von Hand)').last);
     await t.pumpAndSettle();
@@ -221,7 +221,7 @@ void main() {
 
   testWidgets('Geteiltes Telefon: ansehen und signieren, kein PDF, kein Hochladen (V11)', (t) async {
     await zeigen(t, attrappe: Attrappe(geteiltesTelefon: true));
-    expect(find.textContaining('Am geteilten Telefon kannst du Vollmachten ansehen und digital signieren'), findsOneWidget);
+    expect(find.textContaining('Am geteilten Telefon können Sie Vollmachten ansehen und digital signieren'), findsOneWidget);
     await sichtbar(t, find.textContaining('Lea Probst'));
     await t.tap(find.textContaining('Lea Probst'));
     await t.pumpAndSettle();
@@ -283,7 +283,7 @@ void main() {
       final a = await bisZurWahl(t);
       await t.tap(find.byKey(const Key('weg-karte')));
       await t.pumpAndSettle();
-      expect(find.textContaining('gehört nicht zu deinem Konto'), findsOneWidget);
+      expect(find.textContaining('gehört nicht zu Ihrem Konto'), findsOneWidget);
       expect(a.anfragen.where((r) => r.pfad == '/api/vollmachten/3/sign-digital'), isEmpty);
     });
 

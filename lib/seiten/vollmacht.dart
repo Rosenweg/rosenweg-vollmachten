@@ -25,7 +25,7 @@ class VollmachtSeite extends StatelessWidget {
         builder: (context, _) {
           final v = daten.vollmacht(id);
           if (v == null) {
-            return Scaffold(appBar: AppBar(), body: const FehlerAnzeige(text: 'Diese Vollmacht gibt es nicht mehr oder du darfst sie nicht sehen.'));
+            return Scaffold(appBar: AppBar(), body: const FehlerAnzeige(text: 'Diese Vollmacht gibt es nicht mehr oder Sie dürfen sie nicht sehen.'));
           }
           return Scaffold(
             appBar: AppBar(title: Text(v.bevollmaechtigter)),
@@ -102,9 +102,9 @@ class _Stand extends StatelessWidget {
   Widget build(BuildContext context) {
     final fehlt = v.geber.length - v.unterschrieben;
     final text = v.ichUnterschrieben
-        ? (fehlt > 0 ? 'Du hast unterschrieben. Es ${fehlt == 1 ? 'fehlt noch 1 Unterschrift' : 'fehlen noch $fehlt Unterschriften'}; erst dann gilt die Vollmacht.' : 'Alle haben unterschrieben.')
+        ? (fehlt > 0 ? 'Sie haben unterschrieben. Es ${fehlt == 1 ? 'fehlt noch 1 Unterschrift' : 'fehlen noch $fehlt Unterschriften'}; erst dann gilt die Vollmacht.' : 'Alle haben unterschrieben.')
         : (v.darfSignieren || v.darfHochladen
-            ? 'Die Vollmacht gilt erst, wenn alle Vollmachtgeber unterschrieben haben. Du kannst digital signieren oder ausdrucken, unterschreiben und als Foto hochladen.'
+            ? 'Die Vollmacht gilt erst, wenn alle Vollmachtgeber unterschrieben haben. Sie können digital signieren oder ausdrucken, unterschreiben und als Foto hochladen.'
             : 'Die Vollmacht gilt erst, wenn alle Vollmachtgeber unterschrieben haben (${v.unterschrieben} von ${v.geber.length}).');
     return Padding(padding: const EdgeInsets.only(bottom: 12), child: Hinweis(text, art: HinweisArt.warnung));
   }
@@ -229,9 +229,9 @@ class _Knoepfe extends StatelessWidget {
     final ja = await frage(
       context,
       'Digital signieren?',
-      'Du unterschreibst die Vollmacht an ${v.bevollmaechtigter} mit einer einfachen elektronischen Signatur (ZertES Art. 2). '
-      '${mitKarte ? 'Dafür hältst du gleich deine Rosenweg-Karte noch einmal ans Telefon oder scannst einen Anmelde-QR aus deinem Rosenweg-Konto.' : 'Dafür bestätigst du jetzt kurz mit deinem Rosenweg-Konto.'} '
-      'Auf dem PDF stehen dein Name, Zeit und Art der Bestätigung. '
+      'Sie unterschreiben die Vollmacht an ${v.bevollmaechtigter} mit einer einfachen elektronischen Signatur (ZertES Art. 2). '
+      '${mitKarte ? 'Dafür halten Sie gleich Ihre Rosenweg-Karte noch einmal ans Telefon oder scannen einen Anmelde-QR aus Ihrem Rosenweg-Konto.' : 'Dafür bestätigen Sie jetzt kurz mit Ihrem Rosenweg-Konto.'} '
+      'Auf dem PDF stehen Ihr Name, Zeit und Art der Bestätigung. '
       '${v.geber.length > 1 ? 'Die anderen Vollmachtgeber unterschreiben selbst; erst dann gilt die Vollmacht.' : 'Danach gilt die Vollmacht.'}',
       ja: 'Signieren',
     );
@@ -318,7 +318,7 @@ class _Knoepfe extends StatelessWidget {
       context,
       'Von der KI prüfen lassen?',
       'Die unterschriebene PDF (Namen, Adressen, Unterschriften) wird an einen externen Dienst geschickt (OpenRouter, von dort an Anthropic). '
-      'Das passiert nur, wenn du jetzt zustimmst. Die KI ersetzt nicht die Prüfung der Verwaltung.',
+      'Das passiert nur, wenn Sie jetzt zustimmen. Die KI ersetzt nicht die Prüfung der Verwaltung.',
       ja: 'An den externen Dienst senden',
     );
     if (!ja || !context.mounted) return;
@@ -358,8 +358,8 @@ class _Knoepfe extends StatelessWidget {
         const SizedBox(
           width: double.infinity,
           child: Hinweis(
-            'Am geteilten Telefon kannst du die Vollmacht ansehen und digital signieren (mit deiner Karte oder einem Anmelde-QR). '
-            'PDF, Drucken und Hochladen gehen an deinem eigenen Gerät oder an einer Station.',
+            'Am geteilten Telefon können Sie die Vollmacht ansehen und digital signieren (mit Ihrer Karte oder einem Anmelde-QR). '
+            'PDF, Drucken und Hochladen gehen an Ihrem eigenen Gerät oder an einer Station.',
           ),
         ),
         if (v.darfSignieren)

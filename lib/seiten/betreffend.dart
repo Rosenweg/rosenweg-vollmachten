@@ -23,7 +23,7 @@ class BetreffendSeite extends StatelessWidget {
           return VollmachtenListe(
             daten: daten,
             vollmachten: daten.betreffend,
-            leer: 'Niemand hat dich bevollmächtigt. Sobald dir jemand eine Vollmacht erteilt, steht sie hier.',
+            leer: 'Niemand hat Sie bevollmächtigt. Sobald Ihnen jemand eine Vollmacht erteilt, steht sie hier.',
           );
         },
       );

@@ -379,7 +379,7 @@ class _FormularSeiteState extends State<FormularSeite> {
                     Card.outlined(
                       child: ListTile(
                         leading: const Icon(Icons.person_outline),
-                        title: Text(g.name.isEmpty ? 'Du' : g.name),
+                        title: Text(g.name.isEmpty ? 'Sie' : g.name),
                         subtitle: Text(g.email ?? 'ohne E-Mail – nur Papier'),
                         trailing: _geber.length > 1
                             ? IconButton(tooltip: 'Entfernen', icon: const Icon(Icons.close), onPressed: () => setState(() => _geber.removeAt(i)))
@@ -401,7 +401,7 @@ class _FormularSeiteState extends State<FormularSeite> {
                   const SizedBox(height: 4),
                   Text('Bevollmächtigt', style: t.titleMedium),
                   AuswahlFeld<_Wer>(
-                    titel: 'Wen bevollmächtigst du?',
+                    titel: 'Wen bevollmächtigen Sie?',
                     wert: _wer,
                     optionen: const {
                       _Wer.kontakt: 'Person aus der Objektverwaltung',
@@ -482,7 +482,7 @@ class _FormularSeiteState extends State<FormularSeite> {
                   const SizedBox(height: 4),
                   Text('Versammlung (freiwillig)', style: t.titleMedium),
                   if (_objekt == null)
-                    const Hinweis('Wähle zuerst die Wohnung, dann kannst du eine Versammlung angeben.')
+                    const Hinweis('Wählen Sie zuerst die Wohnung, dann können Sie eine Versammlung angeben.')
                   else if (_versammlungen.isEmpty && _versammlungId == null)
                     const Hinweis('Für diese STWEG steht keine bevorstehende Versammlung im Kalender. Die Vollmacht gilt dann für jede Versammlung im angegebenen Zeitraum.')
                   else ...[

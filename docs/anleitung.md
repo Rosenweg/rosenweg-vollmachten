@@ -23,8 +23,8 @@ Die App ist **rot** für Eigentümer, Mieter und Bevollmächtigte. **Blau** wird
 
 ## Bereiche
 
-- **Erteilt**: deine Vollmachten (du bist Vollmachtgeber). „Neue Vollmacht“ gibt es nur für Eigentümer und Wohnungs-Verwalter (Mieter nicht).
-- **Mich betreffend**: Vollmachten, mit denen du andere vertrittst – auch als Person oder als Mitglied der Verwaltungsfirma.
+- **Erteilt**: Ihre Vollmachten (Sie sind Vollmachtgeber). „Neue Vollmacht“ gibt es nur für Eigentümer und Wohnungs-Verwalter (Mieter nicht).
+- **Mich betreffend**: Vollmachten, mit denen Sie andere vertreten – auch als Person oder als Mitglied der Verwaltungsfirma.
 - **STWEG** bzw. **Alle** (Ausschuss, Verwaltung mit Recht, Technik, Präsident): alle Vollmachten der STWEG mit Suche und Filter, dazu **Wer vertritt wen** je Versammlung mit Wertquote (die App zählt keine Stimmen).
 - **Vorlagen**: Textbausteine für den Umfang, je STWEG (global nur Technik/Präsident).
 
@@ -36,7 +36,7 @@ Die App ist **rot** für Eigentümer, Mieter und Bevollmächtigte. **Blau** wird
 
 ## Unterschreiben
 
-- **Digital signieren**: einfache elektronische Signatur (ZertES Art. 2). Mit dem Rosenweg-Konto bestätigst du kurz mit einer frischen Anmeldung. Mit der Karte angemeldet (auch am geteilten Telefon) bestätigst du direkt davor noch einmal: **Rosenweg-Karte hinhalten** oder einen **Anmelde-QR aus dem Rosenweg-Konto scannen** (Portal → rosenweg4303.ch/smartphones → „App auf eigenem Handy“). Die Bestätigung gilt 2 Minuten und nur für diese Vollmacht. Auf dem PDF stehen Name, Zeit und Art der Bestätigung (z. B. „Rosenweg-Karte … erneut vorgelegt“). Nie über Zugangstoken oder MCP.
+- **Digital signieren**: einfache elektronische Signatur (ZertES Art. 2). Mit dem Rosenweg-Konto bestätigen Sie kurz mit einer frischen Anmeldung. Mit der Karte angemeldet (auch am geteilten Telefon) bestätigen Sie direkt davor noch einmal: **Rosenweg-Karte hinhalten** oder einen **Anmelde-QR aus dem Rosenweg-Konto scannen** (Portal → rosenweg4303.ch/smartphones → „App auf eigenem Handy“). Die Bestätigung gilt 2 Minuten und nur für diese Vollmacht. Auf dem PDF stehen Name, Zeit und Art der Bestätigung (z. B. „Rosenweg-Karte … erneut vorgelegt“). Nie über Zugangstoken oder MCP.
   Hinweis zur Beweiskraft: Rechtlich ist es jedes Mal dieselbe einfache elektronische Signatur. Die Karte ist aber ein schwächerer Nachweis als das Konto, weil sich ihre Seriennummer kopieren lässt. Wer eine Vollmacht prüft, sieht auf dem PDF, womit bestätigt wurde (Haupt-API, docs/sicherheit.md 4.11).
 - **Papier**: *Drucken* (Systemdialog, an den Stationen auf den Hausdrucker), unterschreiben, dann **Unterschriebene Seiten hochladen**: jede Seite fotografieren, die App macht daraus eine PDF. Oder eine fertige PDF wählen.
 - Danach: **PDF ansehen**, **Teilen**, **Widerrufen** (Vollmachtgeber, Technik, Präsident), **Löschen** (Entwürfe).

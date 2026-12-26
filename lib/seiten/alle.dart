@@ -100,7 +100,7 @@ class _AlleSeiteState extends State<AlleSeite> {
               daten: d,
               vollmachten: gefiltert,
               suche: _suche,
-              leer: 'Keine Vollmacht in ${d.kopf.alle ? 'der Anlage' : 'deiner STWEG'}.',
+              leer: 'Keine Vollmacht in ${d.kopf.alle ? 'der Anlage' : 'Ihrer STWEG'}.',
               kopf: [
                 if (d.kopf.alle)
                   Align(
