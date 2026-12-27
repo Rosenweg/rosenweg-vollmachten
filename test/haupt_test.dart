@@ -327,6 +327,12 @@ void main() {
     expect(b.firstWhere((x) => x.titel == 'Bitte unterschreiben').ziel, '${zielVollmacht}7');
     expect(b.firstWhere((x) => x.titel == 'Vollmacht ist aktiv').ziel, '${zielVollmacht}8');
     expect(b.any((x) => x.ziel == zielVersammlung), isFalse);
+    // widerrufen: „Vollmacht ist aktiv“ verschwindet, „Bitte unterschreiben“ bleibt
+    await a.senden('POST', '/api/vollmachten/8/revoke', koerper: {'grund': 'Test'});
+    await vollmachtenAbfrage(k);
+    final titel = Benachrichtigung.attrappe!.map((x) => x.titel);
+    expect(titel, contains('Bitte unterschreiben'));
+    expect(titel, isNot(contains('Vollmacht ist aktiv')));
   });
 
   test('Abfrage: ohne Vollmacht und ohne offene Unterschrift erinnert die Versammlung (14 Tage)', () async {
@@ -342,6 +348,11 @@ void main() {
     final b = Benachrichtigung.attrappe!;
     expect(b.single.titel, 'Versammlung in 12 Tagen');
     expect(b.single.ziel, '${zielVersammlung}11');
+    await vollmachtenAbfrage(k);
+    expect(Benachrichtigung.attrappe!.length, 1, reason: 'bleibt, solange niemand vertritt');
+    await k.meldungen('versammlung').zeigen(schluessel: 'versammlung-v99-14', titel: 'Abgesagt', text: '');
+    await vollmachtenAbfrage(k);
+    expect(Benachrichtigung.attrappe!.map((x) => x.titel), ['Versammlung in 12 Tagen']);
     Benachrichtigung.attrappe = [];
     await vollmachtenAbfrage(k);
     expect(Benachrichtigung.attrappe, isEmpty, reason: 'je Versammlung und Frist einmal');
