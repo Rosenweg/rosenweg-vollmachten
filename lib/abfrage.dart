@@ -22,15 +22,21 @@ const zielVersammlung = 'versammlung/';
 /// Beim ersten Mal still (nur merken), ausser den Versammlungs-Erinnerungen.
 /// Android etwa alle 15 Minuten, iOS wann das System will, am Computer alle
 /// 15 Minuten, solange die App laeuft; nie auf geteilten Telefonen (Basis).
+///
+/// Was nicht mehr gilt, verschwindet still aus den Benachrichtigungen
+/// ([AktiveMeldungen]; Entscheid Stefan 27.12.2026). Unterschrieben,
+/// widerrufen, geloescht oder vertreten = die passende Meldung ist weg.
 Future<void> vollmachtenAbfrage(HintergrundKontext k) async {
   final n = await VollmachtApi(k.sitzung.api).neuigkeiten();
 
   Future<void> melden(String schluessel, List<Meldung> liste, String Function(Meldung) stand, String titel, String Function(Meldung) text, String kanal) async {
+    final meldungen = k.meldungen(schluessel);
+    await meldungen.abgleichen([for (final m in liste) '$schluessel-${m.id}']);
     final neu = await Neuigkeiten(k.speicher, schluessel).vergleichen({for (final m in liste) '${m.id}': stand(m)});
     for (final m in liste) {
       if (!neu.contains('${m.id}')) continue;
-      await Benachrichtigung.zeigen(
-        id: Benachrichtigung.idFuer('$schluessel-${m.id}'),
+      await meldungen.zeigen(
+        schluessel: '$schluessel-${m.id}',
         titel: titel,
         text: text(m),
         ziel: '$zielVollmacht${m.id}',
@@ -54,6 +60,12 @@ Future<void> vollmachtenAbfrage(HintergrundKontext k) async {
   // Versammlung: einmal je Frist (14 und 3 Tage), auch beim ersten Abruf
   final erinnert = <String>{for (final x in (await k.speicher.lesen('erinnert') as List? ?? const [])) '$x'};
   var geaendert = false;
+  final termine = k.meldungen('versammlung');
+  await termine.abgleichen([
+    for (final v in n.versammlungen)
+      if (!v.vertreten || v.offen.isNotEmpty)
+        for (final frist in const [3, 14]) 'versammlung-v${v.terminId}-$frist',
+  ]);
   for (final v in n.versammlungen) {
     if (v.vertreten && v.offen.isEmpty) continue;
     for (final frist in const [3, 14]) {
@@ -66,8 +78,8 @@ Future<void> vollmachtenAbfrage(HintergrundKontext k) async {
       }
       if (!erinnert.add(schluessel)) continue;
       geaendert = true;
-      await Benachrichtigung.zeigen(
-        id: Benachrichtigung.idFuer('versammlung-$schluessel'),
+      await termine.zeigen(
+        schluessel: 'versammlung-$schluessel',
         titel: v.offen.isNotEmpty ? 'Vollmacht noch unterschreiben' : 'Versammlung in ${v.tage} ${v.tage == 1 ? 'Tag' : 'Tagen'}',
         text: v.offen.isNotEmpty
             ? '${v.titel} (${terminText(v.start)}): Ihre Unterschrift fehlt noch'
